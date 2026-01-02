@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#667eea">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Restaurant Billing">
+    <title>Restaurant Billing System</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192x192.png') }}">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/icon-192x192.png') }}">
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <!-- QR Code Library -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-primary">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="bi bi-receipt-cutoff"></i> Restaurant Billing System
+            </span>
+            <div class="d-flex gap-2">
+                <button class="btn btn-light btn-sm" onclick="showQRCode()" title="Show QR Code">
+                    <i class="bi bi-qr-code"></i> QR Code
+                </button>
+                <button class="btn btn-light btn-sm" onclick="showInstallPrompt()" id="installBtn" style="display:none;" title="Install App">
+                    <i class="bi bi-download"></i> Install
+                </button>
+                <a href="/admin/login" class="btn btn-light btn-sm">
+                    <i class="bi bi-person-circle"></i> Admin
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <!-- Food Items Selection -->
+            <div class="col-md-6">
+                <div class="card menu-card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="bi bi-menu-button-wide"></i> Select Items</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <div class="input-group search-group">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" id="searchItems" class="form-control" placeholder="Search items...">
+                                <button class="btn btn-outline-secondary" onclick="clearSearch()" id="clearSearchBtn" style="display:none;">
+                                    <i class="bi bi-x"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Category Tabs -->
+                        <div class="category-tabs mb-3" id="categoryTabs">
+                            <button class="category-tab active" onclick="filterByCategory('all')" data-category="all">
+                                <i class="bi bi-grid"></i> All
+                            </button>
+                            <!-- Category tabs will be dynamically added here -->
+                        </div>
+                        
+                        <!-- Items grouped by category -->
+                        <div id="foodItemsList" class="food-items-container">
+                            <!-- Food items will be loaded here grouped by category -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Selected Items & Bill -->
+            <div class="col-md-6">
+                <div class="card order-card sticky-top">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0"><i class="bi bi-cart-check"></i> Current Order 
+                            <span class="badge bg-light text-dark ms-2" id="itemCount">0</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="selectedItems" class="selected-items-container mb-3">
+                            <div class="empty-cart">
+                                <i class="bi bi-cart-x"></i>
+                                <p class="text-muted">No items selected</p>
+                            </div>
+                        </div>
+                        <hr class="divider">
+                        <div class="bill-summary">
+                            <div class="summary-item">
+                                <span>Subtotal:</span>
+                                <span id="subtotal">₹0.00</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>GST (<span id="gstPercent">18</span>%):</span>
+                                <span id="gstAmount">₹0.00</span>
+                            </div>
+                            <div class="summary-item discount-item">
+                                <span>Discount (<span id="discountPercent">0</span>%):</span>
+                                <span id="discountAmount" class="text-success">-₹0.00</span>
+                            </div>
+                            <hr class="total-divider">
+                            <div class="summary-item total-item">
+                                <strong>Total Amount:</strong>
+                                <strong id="totalAmount" class="total-amount">₹0.00</strong>
+                            </div>
+                            <button id="generateBill" class="btn btn-primary btn-generate w-100" disabled>
+                                <i class="bi bi-receipt"></i> Generate Bill
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bill Success Modal -->
+    <div class="modal fade" id="billSuccessModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title"><i class="bi bi-check-circle"></i> Bill Generated Successfully!</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p><strong>Bill Number:</strong> <span id="billNumberDisplay"></span></p>
+                    <p><strong>Total Amount:</strong> ₹<span id="billTotalDisplay"></span></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-info" onclick="printBill()" id="printBillBtn">
+                        <i class="bi bi-printer"></i> Print Bill
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="downloadBill()" id="downloadBillBtn">
+                        <i class="bi bi-download"></i> Download PDF
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="location.reload()">New Bill</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Code Modal -->
+    <div class="modal fade" id="qrCodeModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-qr-code"></i> Scan to Access on Mobile</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <p class="mb-3">Scan this QR code with your mobile phone to access the billing system</p>
+                    <div id="qrcode" class="mb-3"></div>
+                    <p class="text-muted small">Or share this link: <br><code id="shareLink"></code></p>
+                    <button class="btn btn-primary" onclick="shareLink()">
+                        <i class="bi bi-share"></i> Share Link
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Install Prompt Modal -->
+    <div class="modal fade" id="installModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-download"></i> Install App</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <h6>Install as Mobile App:</h6>
+                    <ul>
+                        <li><strong>Android/Chrome:</strong> Tap menu (3 dots) → "Install app" or "Add to Home screen"</li>
+                        <li><strong>iPhone/Safari:</strong> Tap Share button → "Add to Home Screen"</li>
+                    </ul>
+                    <p class="text-muted small mt-3">Once installed, you can access it like a native app without opening browser!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="{{ url_for('static', filename='js/billing.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
+</body>
+</html>
+
